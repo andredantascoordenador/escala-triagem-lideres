@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão Operacional - Triagem (Dezembro 2026)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS para leitura local de .csv e .xlsx -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Cabeçalho Superior -->
+    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="bg-gradient-to-br from-indigo-600 to-blue-600 p-2.5 rounded-xl shadow-lg shadow-indigo-600/20 shrink-0">
+                        <i class="fa-solid fa-clipboard-user text-white text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-base sm:text-lg font-bold text-white leading-tight truncate">
+                                Gestão Operacional • Triagem
+                            </h1>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                                Aba: dezembro
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                            <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                            <span id="status-label" class="truncate">Conectando à aba dezembro...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ações Rápidas -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+                    <button type="button" onclick="openConfigModal('connect')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-plug text-indigo-400"></i>
+                        <span>Fonte de Dados</span>
+                    </button>
+
+                    <button type="button" onclick="refreshDataSource(false)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all shrink-0 cursor-pointer" title="Atualizar dados da aba dezembro">
+                        <i id="refresh-icon" class="fa-solid fa-arrows-rotate text-sky-400"></i>
+                        <span class="hidden sm:inline">Atualizar</span>
+                    </button>
+
+                    <button type="button" onclick="openShareLinkModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition-all shadow-md shadow-indigo-950/50 shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-link"></i>
+                        <span>Gerar Link</span>
+                    </button>
+
+                    <button type="button" onclick="copyWhatsAppScale()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-all shadow-md shadow-emerald-950/50 active:scale-95 shrink-0 cursor-pointer">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>Copiar Escala WhatsApp</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+        <!-- Banner de Conexão quando necessário -->
+        <div id="connection-alert" class="hidden bg-slate-900 border border-amber-500/40 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-base shrink-0 mt-0.5">
+                        <i class="fa-solid fa-database"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-white">Conecte os dados reais da aba "dezembro"</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                            Se a leitura direta exigir permissão ou houver bloqueio CORS, informe a URL do <strong>Google Apps Script</strong> ou faça upload do arquivo <strong>.csv / .xlsx</strong> exportado da aba <code>dezembro</code>. Nenhum nome ou horário fictício é utilizado.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
+                    <button type="button" onclick="openConfigModal('script')" class="flex-1 md:flex-initial px-3.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                        <i class="fa-solid fa-code"></i> Apps Script
+                    </button>
+                    <label class="flex-1 md:flex-initial px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                        <i class="fa-solid fa-file-excel text-emerald-400"></i> Upload .csv / .xlsx
+                        <input type="file" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filtros Principais -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+
+                <!-- Seletor de Dia (1 a 31, padrão 14/12/2026) -->
+                <div class="lg:col-span-5">
+                    <label for="select-day" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Dia de Dezembro/2026 (1 a 31)
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="stepDay(-1)" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95 cursor-pointer" title="Dia anterior">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+
+                        <div class="relative flex-1">
+                            <select id="select-day" onchange="onFilterChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer pr-9 text-center">
+                                <!-- Dias 1 a 31 preenchidos via JS -->
+                            </select>
+                            <i class="fa-solid fa-calendar-day absolute right-3.5 top-3.5 text-indigo-400 text-xs pointer-events-none"></i>
+                        </div>
+
+                        <button type="button" onclick="stepDay(1)" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 transition-all active:scale-95 cursor-pointer" title="Próximo dia">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filtro de Turno -->
+                <div class="lg:col-span-7">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Turno
+                    </label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                        <button type="button" onclick="setShiftFilter('todos')" id="shift-btn-todos" class="py-2 px-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-indigo-600 text-white shadow">
+                            Todos
+                        </button>
+                        <button type="button" onclick="setShiftFilter('manha')" id="shift-btn-manha" class="py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-400 hover:text-white">
+                            ☀️ 1-manhã
+                        </button>
+                        <button type="button" onclick="setShiftFilter('tarde')" id="shift-btn-tarde" class="py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-400 hover:text-white">
+                            🌅 2-tarde
+                        </button>
+                        <button type="button" onclick="setShiftFilter('noite')" id="shift-btn-noite" class="py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-400 hover:text-white">
+                            🌙 3-noite
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtro de Setor + Busca -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-slate-800/80">
+                <div class="sm:col-span-5">
+                    <label for="select-sector" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Setor
+                    </label>
+                    <div class="relative">
+                        <select id="select-sector" onchange="onFilterChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer pr-9">
+                            <option value="todos">Todos os Setores</option>
+                            <option value="triagem">Triagem</option>
+                            <option value="desembarque">Desembarque</option>
+                            <option value="ponto de conexao">Ponto de Conexão</option>
+                        </select>
+                        <i class="fa-solid fa-layer-group absolute right-3.5 top-3.5 text-slate-500 text-xs pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <div class="sm:col-span-7">
+                    <label for="search-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Buscar por Nome ou Função
+                    </label>
+                    <div class="relative">
+                        <input type="text" id="search-input" oninput="renderDashboard()" placeholder="Ex: Líder, Auxiliar, Aprendiz ou nome do colaborador..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-500 text-xs"></i>
+                        <button type="button" id="btn-clear-search" onclick="clearSearch()" class="hidden absolute right-3 top-2.5 text-slate-400 hover:text-white p-1 cursor-pointer">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contadores / KPIs -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-slate-900/80 border border-emerald-500/20 rounded-2xl p-4 flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-user-check"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-400 font-medium">Trabalhando (FALSE)</p>
+                    <p id="kpi-working" class="text-2xl font-extrabold text-emerald-400">0</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/80 border border-amber-500/20 rounded-2xl p-4 flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-mug-hot"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-400 font-medium">Folgando (TRUE)</p>
+                    <p id="kpi-off" class="text-2xl font-extrabold text-amber-400">0</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/80 border border-sky-500/20 rounded-2xl p-4 flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-umbrella-beach"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-400 font-medium">Férias em Dezembro</p>
+                    <p id="kpi-vacation" class="text-2xl font-extrabold text-sky-400">0</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-400 font-medium">Total Filtrado</p>
+                    <p id="kpi-total" class="text-2xl font-extrabold text-white">0</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Alternância Mobile entre Trabalhando e Folga/Férias -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800 lg:hidden">
+            <button type="button" onclick="setMobileView('working')" id="mob-btn-working" class="py-2.5 px-3 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-2 transition-all cursor-pointer">
+                <i class="fa-solid fa-briefcase"></i>
+                <span>Trabalhando (<span id="mob-count-working">0</span>)</span>
+            </button>
+            <button type="button" onclick="setMobileView('off')" id="mob-btn-off" class="py-2.5 px-3 rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-2 transition-all cursor-pointer">
+                <i class="fa-solid fa-bed"></i>
+                <span>Folga / Férias (<span id="mob-count-off">0</span>)</span>
+            </button>
+        </div>
+
+        <!-- Grade Principal -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Coluna 1: Trabalhando (FALSE no dia, sem férias ativas em dezembro) -->
+            <div id="panel-working" class="lg:col-span-7 bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-800">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/40"></span>
+                        <h2 class="text-base font-bold text-white">Trabalhando</h2>
+                        <span class="text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">FALSE</span>
+                    </div>
+                    <span id="badge-working" class="text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full">
+                        0 escalados
+                    </span>
+                </div>
+
+                <div id="container-working" class="space-y-4">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+
+            <!-- Coluna 2: Folgando (TRUE no dia) + Férias Ativas em Dezembro -->
+            <div id="panel-off" class="hidden lg:block lg:col-span-5 space-y-5">
+                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-800">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-amber-500 shadow-lg shadow-amber-500/40"></span>
+                            <h2 class="text-base font-bold text-white">Folgando</h2>
+                            <span class="text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded">TRUE</span>
+                        </div>
+                        <span id="badge-off" class="text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full">
+                            0 de folga
+                        </span>
+                    </div>
+
+                    <div id="container-off" class="space-y-2.5">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </div>
+
+                <!-- Card Férias exclusivamente em Dezembro (coluna FERIAS/FÉRIAS da aba 'dezembro') -->
+                <div id="card-vacation" class="hidden bg-slate-900/70 border border-sky-500/30 rounded-2xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-800">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-umbrella-beach text-sky-400"></i>
+                            <h2 class="text-base font-bold text-white">Férias em Dezembro</h2>
+                            <span class="text-[10px] font-mono bg-sky-500/10 text-sky-300 border border-sky-500/25 px-2 py-0.5 rounded">COL. FERIAS</span>
+                        </div>
+                        <span id="badge-vacation" class="text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 px-3 py-1 rounded-full">
+                            0 em férias
+                        </span>
+                    </div>
+
+                    <div id="container-vacation" class="space-y-2.5">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Modal: Gerador de Link Compartilhável -->
+    <div id="share-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-link text-indigo-400"></i>
+                    <h3 class="font-bold text-white text-base">Gerador de Link para Líderes</h3>
+                </div>
+                <button type="button" onclick="closeShareLinkModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-700 transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <p class="text-xs sm:text-sm text-slate-300">
+                    Copie o link abaixo para compartilhar com os líderes já configurado com o dia, turno, setor e fonte de dados ativos:
+                </p>
+
+                <div class="space-y-2">
+                    <label for="share-link-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Link Gerado
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="share-link-input" readonly class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-indigo-300 focus:outline-none">
+                        <button type="button" onclick="copyGeneratedShareLink()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer">
+                            <i class="fa-regular fa-copy"></i> Copiar Link
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">
+                    Parâmetros incluídos: <code>?dia=...</code>, <code>?turno=...</code>, <code>?setor=...</code> e <code>?url=...</code> (quando houver URL do Google Apps Script).
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Fonte de Dados e Google Apps Script -->
+    <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-database text-indigo-400"></i>
+                    <h3 class="font-bold text-white text-base">Fonte de Dados • Aba "dezembro"</h3>
+                </div>
+                <button type="button" onclick="closeConfigModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-700 transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex border-b border-slate-800 bg-slate-950/60 px-6 pt-3 gap-2">
+                <button type="button" onclick="switchModalTab('connect')" id="modal-tab-connect" class="px-4 py-2.5 text-xs font-bold rounded-t-xl border-t border-x border-slate-700 bg-slate-900 text-indigo-400 cursor-pointer">
+                    1. Conectar URL / Arquivo
+                </button>
+                <button type="button" onclick="switchModalTab('script')" id="modal-tab-script" class="px-4 py-2.5 text-xs font-bold rounded-t-xl border-t border-x border-transparent text-slate-400 hover:text-white cursor-pointer">
+                    2. Código Google Apps Script
+                </button>
+            </div>
+
+            <div id="modal-body-connect" class="p-6 space-y-5">
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-slate-400">Planilha:</span>
+                        <span class="font-semibold text-white">GESTÃO OPERACIONAL - TRIAGEM</span>
+                        <span class="text-slate-500 mx-1">•</span>
+                        <span class="text-emerald-400 font-semibold">Aba: dezembro</span>
+                    </div>
+                    <button type="button" onclick="tryFetchGviz(false)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold shrink-0 cursor-pointer">
+                        Testar Leitura Direta
+                    </button>
+                </div>
+
+                <div>
+                    <label for="input-apps-script-url" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+                        URL do Web App (Google Apps Script)
+                    </label>
+                    <input type="url" id="input-apps-script-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p class="text-[11px] text-slate-400 mt-1.5">
+                        Salva no navegador (<code>localStorage</code>) e pode ser repassada via parâmetro <code>?url=...</code> no gerador de link.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="saveAndLoadAppsScript()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-lg shadow-indigo-600/20 cursor-pointer">
+                            <i class="fa-solid fa-cloud-arrow-down"></i> Salvar e Carregar
+                        </button>
+                        <button type="button" onclick="clearSavedSource()" class="bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-300 border border-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+                            Limpar Dados
+                        </button>
+                    </div>
+
+                    <label class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer">
+                        <i class="fa-solid fa-file-excel text-emerald-400"></i> Upload .csv / .xlsx
+                        <input type="file" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <div id="modal-body-script" class="hidden p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <div class="text-xs text-slate-300 space-y-1.5">
+                    <h4 class="text-sm font-bold text-white">Como publicar na planilha GESTÃO OPERACIONAL - TRIAGEM:</h4>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-300">
+                        <li>Abra a planilha e acesse <strong>Extensões &gt; Apps Script</strong>.</li>
+                        <li>Cole o código abaixo e clique em <strong>Salvar</strong>.</li>
+                        <li>Clique em <strong>Implantar &gt; Nova implantação &gt; App da Web</strong>.</li>
+                        <li>Configure <strong>Executar como: Eu</strong> e <strong>Quem pode acessar: Qualquer pessoa</strong> (ou conforme sua organização), clique em <strong>Implantar</strong> e cole a URL na aba 1.</li>
+                    </ol>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between bg-slate-800 px-4 py-2 rounded-t-xl border border-slate-700">
+                        <span class="text-xs font-mono text-emerald-400 font-semibold">Código.gs (Lê exclusivamente a aba "dezembro")</span>
+                        <button type="button" onclick="copyAppsScriptSnippet()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer">
+                            <i class="fa-regular fa-copy"></i> Copiar Código
+                        </button>
+                    </div>
+                    <pre id="apps-script-code" class="bg-slate-950 border-x border-b border-slate-700 rounded-b-xl p-4 text-[11px] font-mono text-slate-200 overflow-x-auto leading-relaxed">function doGet(e) {
+  var ss = SpreadsheetApp.openById("1aKQHOMGfMWxkSNJVxFj39wP9yXAA_Y4e31IZWZCczGo");
+  var sheet = ss.getSheetByName("dezembro");
+  if (!sheet) {
+    return ContentService.createTextOutput(JSON.stringify({
+      erro: "Aba 'dezembro' não encontrada na planilha."
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var data = sheet.getDataRange().getValues();
+  var headerRow = 0;
+
+  for (var r = 0; r < Math.min(12, data.length); r++) {
+    if (data[r].join("|").toLowerCase().indexOf("colaborador") !== -1) {
+      headerRow = r;
+      break;
+    }
+  }
+
+  var headers = data[headerRow];
+  var col = { dias: {} };
+
+  headers.forEach(function(h, idx) {
+    var k = String(h || "").toLowerCase().trim()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (k.indexOf("colaborador") !== -1) col.nome = idx;
+    else if (k.indexOf("funcao") !== -1) col.funcao = idx;
+    else if (k.indexOf("setor") !== -1) col.setor = idx;
+    else if (k.indexOf("turno") !== -1) col.turno = idx;
+    else if (k.indexOf("entrada") !== -1) col.entrada = idx;
+    else if (k.indexOf("saida") !== -1) col.saida = idx;
+    else if (k === "ferias" || k.indexOf("ferias") !== -1) col.ferias = idx;
+    else {
+      var d = parseInt(k, 10);
+      if (!isNaN(d) && d >= 1 && d <= 31 && String(d) === k) {
+        col.dias[d] = idx;
+      }
+    }
+  });
+
+  var registros = [];
+  for (var i = headerRow + 1; i < data.length; i++) {
+    var row = data[i];
+    var nome = col.nome !== undefined ? String(row[col.nome] || "").trim() : "";
+    if (!nome) continue;
+
+    var dias = {};
+    for (var d = 1; d <= 31; d++) {
+      if (col.dias[d] !== undefined) {
+        var val = row[col.dias[d]];
+        // TRUE = Folgando, FALSE = Trabalhando
+        dias[d] = (val === true || String(val).toUpperCase().trim() === "TRUE");
+      }
+    }
+
+    registros.push({
+      colaborador: nome,
+      funcao: col.funcao !== undefined ? String(row[col.funcao] || "").trim() : "",
+      setor: col.setor !== undefined ? String(row[col.setor] || "").trim() : "Triagem",
+      turno: col.turno !== undefined ? String(row[col.turno] || "").trim() : "",
+      entrada: col.entrada !== undefined ? formatHora(row[col.entrada]) : "",
+      saida: col.saida !== undefined ? formatHora(row[col.saida]) : "",
+      ferias: col.ferias !== undefined ? String(row[col.ferias] || "").trim() : "",
+      dias: dias
+    });
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: "ok",
+    aba: "dezembro",
+    registros: registros
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function formatHora(v) {
+  if (v instanceof Date) {
+    return ("0" + v.getHours()).slice(-2) + ":" + ("0" + v.getMinutes()).slice(-2);
+  }
+  return String(v || "").trim();
+}</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div id="toast-box" class="bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl border border-emerald-500 flex items-center gap-3">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-lg"></i>
+            <div>
+                <p id="toast-title" class="text-xs font-bold">Sucesso</p>
+                <p id="toast-msg" class="text-xs opacity-90">Operação concluída.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // CONFIGURAÇÃO DA PLANILHA REAL (ABA 'dezembro' - SEM DADOS FICTÍCIOS)
+        // =====================================================================
+        const SPREADSHEET_ID = '1aKQHOMGfMWxkSNJVxFj39wP9yXAA_Y4e31IZWZCczGo';
+        const SHEET_NAME = 'dezembro';
+        const STORAGE_URL_KEY = 'triagem_dez2026_apps_script_url';
+        const STORAGE_CACHE_KEY = 'triagem_dez2026_cache_records';
+
+        const DIAS_SEMANA_DEZ_2026 = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+        const state = {
+            records: [],
+            selectedShift: 'todos', // 'todos' | 'manha' | 'tarde' | 'noite'
+            mobileView: 'working',  // 'working' | 'off'
+            appsScriptUrl: ''
+        };
+
+        // =====================================================================
+        // INICIALIZAÇÃO E PARÂMETROS DE LINK (?dia=...&turno=...&setor=...&url=...)
+        // =====================================================================
+        window.onload = function () {
+            const params = new URLSearchParams(window.location.search);
+
+            // Inicia em 14/12/2026 ou no dia passado via ?dia=
+            const rawDia = parseInt(params.get('dia') || '14', 10);
+            const initialDay = (!isNaN(rawDia) && rawDia >= 1 && rawDia <= 31) ? rawDia : 14;
+            populateDaySelect(initialDay);
+
+            const rawTurno = (params.get('turno') || 'todos').toLowerCase().trim();
+            if (['todos', 'manha', 'tarde', 'noite'].includes(rawTurno)) {
+                state.selectedShift = rawTurno;
+                applyShiftButtonsUI(rawTurno);
+            }
+
+            const rawSetor = (params.get('setor') || 'todos').toLowerCase().trim();
+            const sectorSelect = document.getElementById('select-sector');
+            if (['todos', 'triagem', 'desembarque', 'ponto de conexao'].includes(rawSetor)) {
+                sectorSelect.value = rawSetor;
+            }
+
+            const paramUrl = (params.get('url') || '').trim();
+            const savedUrl = (localStorage.getItem(STORAGE_URL_KEY) || '').trim();
+            state.appsScriptUrl = paramUrl || savedUrl;
+            if (paramUrl) {
+                localStorage.setItem(STORAGE_URL_KEY, paramUrl);
+            }
+            document.getElementById('input-apps-script-url').value = state.appsScriptUrl;
+
+            const cachedRaw = localStorage.getItem(STORAGE_CACHE_KEY);
+            if (cachedRaw) {
+                try {
+                    const cachedList = JSON.parse(cachedRaw);
+                    if (Array.isArray(cachedList) && cachedList.length > 0) {
+                        state.records = cachedList.map(normalizeRecord);
+                        renderDashboard();
+                    }
+                } catch (err) {
+                    console.warn('Cache local ignorado:', err);
+                }
+            }
+
+            if (state.appsScriptUrl) {
+                fetchFromAppsScript(state.appsScriptUrl, true);
+            } else {
+                tryFetchGviz(true);
+            }
+        };
+
+        function populateDaySelect(selectedDay) {
+            const select = document.getElementById('select-day');
+            select.innerHTML = '';
+            for (let d = 1; d <= 31; d++) {
+                // Dezembro de 2026 (mês índice 11): 14/12/2026 é Segunda-feira
+                const dateObj = new Date(2026, 11, d);
+                const dow = DIAS_SEMANA_DEZ_2026[dateObj.getDay()];
+                const dd = d < 10 ? '0' + d : String(d);
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = `${dd}/12/2026 (${dow})`;
+                if (d === selectedDay) opt.selected = true;
+                select.appendChild(opt);
+            }
+        }
+
+        function stepDay(delta) {
+            const select = document.getElementById('select-day');
+            let current = parseInt(select.value, 10);
+            let next = current + delta;
+            if (next < 1) next = 31;
+            if (next > 31) next = 1;
+            select.value = next;
+            onFilterChange();
+        }
+
+        function setShiftFilter(shiftKey) {
+            state.selectedShift = shiftKey;
+            applyShiftButtonsUI(shiftKey);
+            onFilterChange();
+        }
+
+        function applyShiftButtonsUI(shiftKey) {
+            ['todos', 'manha', 'tarde', 'noite'].forEach(key => {
+                const btn = document.getElementById(`shift-btn-${key}`);
+                if (!btn) return;
+                if (key === shiftKey) {
+                    btn.className = 'py-2 px-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-indigo-600 text-white shadow';
+                } else {
+                    btn.className = 'py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-400 hover:text-white';
+                }
+            });
+        }
+
+        function onFilterChange() {
+            syncUrlQueryParams();
+            renderDashboard();
+        }
+
+        function syncUrlQueryParams() {
+            try {
+                const url = new URL(window.location.href);
+                const dia = document.getElementById('select-day').value;
+                const setor = document.getElementById('select-sector').value;
+
+                url.searchParams.set('dia', dia);
+                if (state.selectedShift !== 'todos') {
+                    url.searchParams.set('turno', state.selectedShift);
+                } else {
+                    url.searchParams.delete('turno');
+                }
+                if (setor !== 'todos') {
+                    url.searchParams.set('setor', setor);
+                } else {
+                    url.searchParams.delete('setor');
+                }
+                window.history.replaceState({}, '', url.toString());
+            } catch (e) {
+                // Ambiente restrito sem alteração de histórico
+            }
+        }
+
+        function setMobileView(view) {
+            state.mobileView = view;
+            const panelW = document.getElementById('panel-working');
+            const panelO = document.getElementById('panel-off');
+            const btnW = document.getElementById('mob-btn-working');
+            const btnO = document.getElementById('mob-btn-off');
+
+            if (view === 'working') {
+                panelW.classList.remove('hidden');
+                panelO.classList.add('hidden');
+                btnW.className = 'py-2.5 px-3 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-2 transition-all cursor-pointer';
+                btnO.className = 'py-2.5 px-3 rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-2 transition-all cursor-pointer';
+            } else {
+                panelW.classList.add('hidden');
+                panelO.classList.remove('hidden');
+                btnO.className = 'py-2.5 px-3 rounded-lg text-xs font-bold bg-amber-600 text-white flex items-center justify-center gap-2 transition-all cursor-pointer';
+                btnW.className = 'py-2.5 px-3 rounded-lg text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-2 transition-all cursor-pointer';
+            }
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            renderDashboard();
+        }
+
+        // =====================================================================
+        // FONTES DE DADOS REAIS DA ABA 'dezembro'
+        // =====================================================================
+        function refreshDataSource(silent = false) {
+            if (state.appsScriptUrl) {
+                fetchFromAppsScript(state.appsScriptUrl, silent);
+            } else {
+                tryFetchGviz(silent);
+            }
+        }
+
+        function saveAndLoadAppsScript() {
+            const url = document.getElementById('input-apps-script-url').value.trim();
+            if (!url) {
+                showToast('URL vazia', 'Informe a URL do Web App do Google Apps Script.', 'error');
+                return;
+            }
+            state.appsScriptUrl = url;
+            localStorage.setItem(STORAGE_URL_KEY, url);
+            fetchFromAppsScript(url, false);
+        }
+
+        function clearSavedSource() {
+            localStorage.removeItem(STORAGE_URL_KEY);
+            localStorage.removeItem(STORAGE_CACHE_KEY);
+            state.appsScriptUrl = '';
+            state.records = [];
+            document.getElementById('input-apps-script-url').value = '';
+            setStatus('warning', 'Fonte de dados limpa');
+            document.getElementById('connection-alert').classList.remove('hidden');
+            renderDashboard();
+            showToast('Limpo', 'URL e cache local removidos.', 'info');
+        }
+
+        async function fetchFromAppsScript(baseUrl, silent = false) {
+            setSpinning(true);
+            setStatus('syncing', 'Sincronizando aba "dezembro" via Apps Script...');
+
+            try {
+                const sep = baseUrl.includes('?') ? '&' : '?';
+                const endpoint = `${baseUrl}${sep}aba=${encodeURIComponent(SHEET_NAME)}&mes=${encodeURIComponent(SHEET_NAME)}`;
+                const res = await fetch(endpoint);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const payload = await res.json();
+
+                if (payload.erro) throw new Error(payload.erro);
+                if (!Array.isArray(payload.registros)) throw new Error('Resposta sem lista de registros.');
+
+                state.records = payload.registros.map(normalizeRecord);
+                localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(state.records));
+
+                const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                setStatus('connected', `Aba "${SHEET_NAME}" • ${state.records.length} colaboradores (${hora})`);
+                document.getElementById('connection-alert').classList.add('hidden');
+                closeConfigModal();
+                renderDashboard();
+
+                if (!silent) {
+                    showToast('Sincronizado!', `${state.records.length} registros carregados da aba "${SHEET_NAME}".`, 'success');
+                }
+            } catch (err) {
+                console.error('Erro Apps Script:', err);
+                setStatus('error', 'Falha ao ler Apps Script');
+                document.getElementById('connection-alert').classList.remove('hidden');
+                if (!silent) {
+                    showToast('Erro de Conexão', err.message, 'error');
+                }
+            } finally {
+                setSpinning(false);
+            }
+        }
+
+        function tryFetchGviz(silent = false) {
+            setSpinning(true);
+            setStatus('syncing', 'Lendo aba "dezembro" via Google Sheets...');
+
+            const cbName = 'gvizDezembroCallback_' + Date.now();
+            let timer = null;
+
+            window[cbName] = function (resp) {
+                clearTimeout(timer);
+                delete window[cbName];
+                setSpinning(false);
+
+                try {
+                    if (!resp || resp.status === 'error' || !resp.table) {
+                        throw new Error('Aba "dezembro" privada ou sem acesso público.');
+                    }
+
+                    const cols = resp.table.cols || [];
+                    const rows = resp.table.rows || [];
+                    const headers = cols.map(c => (c.label || c.id || '').trim());
+                    const matrix = [headers];
+
+                    rows.forEach(r => {
+                        const rowArr = (r.c || []).map(cell => {
+                            if (!cell) return '';
+                            if (cell.f !== undefined && cell.f !== null && typeof cell.v !== 'boolean') {
+                                return cell.f;
+                            }
+                            return cell.v !== null && cell.v !== undefined ? cell.v : '';
+                        });
+                        matrix.push(rowArr);
+                    });
+
+                    parseSheetMatrix(matrix);
+
+                    if (state.records.length === 0) {
+                        throw new Error('Nenhum colaborador encontrado na aba "dezembro".');
+                    }
+
+                    localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(state.records));
+                    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                    setStatus('connected', `Aba "${SHEET_NAME}" • ${state.records.length} colaboradores (${hora})`);
+                    document.getElementById('connection-alert').classList.add('hidden');
+                    closeConfigModal();
+                    renderDashboard();
+
+                    if (!silent) {
+                        showToast('Conectado!', `${state.records.length} colaboradores carregados da aba "${SHEET_NAME}".`, 'success');
+                    }
+                } catch (err) {
+                    console.warn('Fallback gviz:', err.message);
+                    handleSourceUnavailable(silent);
+                }
+            };
+
+            timer = setTimeout(() => {
+                delete window[cbName];
+                setSpinning(false);
+                handleSourceUnavailable(silent);
+            }, 6500);
+
+            const script = document.createElement('script');
+            script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=${encodeURIComponent(SHEET_NAME)}&headers=1&tqx=out:json;responseHandler:${cbName}`;
+            script.onerror = function () {
+                clearTimeout(timer);
+                delete window[cbName];
+                setSpinning(false);
+                handleSourceUnavailable(silent);
+            };
+            document.body.appendChild(script);
+        }
+
+        function handleSourceUnavailable(silent) {
+            if (state.records.length > 0) {
+                setStatus('cached', `Cache local (aba "${SHEET_NAME}") • ${state.records.length} colaboradores`);
+            } else {
+                setStatus('warning', 'Aguardando Apps Script ou arquivo .csv/.xlsx');
+                document.getElementById('connection-alert').classList.remove('hidden');
+            }
+            if (!silent) {
+                showToast('Acesso Direto Indisponível', 'Use a URL do Apps Script ou importe o arquivo .csv/.xlsx da aba dezembro.', 'info');
+            }
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const bytes = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(bytes, { type: 'array' });
+
+                    let targetSheet = wb.SheetNames.find(name => {
+                        const norm = name.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                        return norm === 'dezembro';
+                    });
+
+                    if (!targetSheet && file.name.toLowerCase().endsWith('.csv') && wb.SheetNames.length === 1) {
+                        targetSheet = wb.SheetNames[0];
+                    }
+
+                    if (!targetSheet) {
+                        throw new Error('Aba "dezembro" não foi encontrada no arquivo selecionado.');
+                    }
+
+                    const ws = wb.Sheets[targetSheet];
+                    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                    parseSheetMatrix(matrix);
+
+                    if (state.records.length === 0) {
+                        throw new Error('Coluna de colaboradores não encontrada na aba "dezembro".');
+                    }
+
+                    localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(state.records));
+                    setStatus('connected', `Arquivo (${targetSheet}) • ${state.records.length} colaboradores`);
+                    document.getElementById('connection-alert').classList.add('hidden');
+                    closeConfigModal();
+                    renderDashboard();
+                    showToast('Importado!', `${state.records.length} colaboradores carregados da aba "dezembro".`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Erro no Arquivo', err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        // =====================================================================
+        // PARSE E NORMALIZAÇÃO (FALSE = TRABALHANDO, TRUE = FOLGANDO)
+        // =====================================================================
+        function parseSheetMatrix(matrix) {
+            let headerIdx = -1;
+            for (let r = 0; r < Math.min(12, matrix.length); r++) {
+                const rowStr = matrix[r].map(c => String(c || '').toLowerCase()).join('|');
+                if (rowStr.includes('colaborador')) {
+                    headerIdx = r;
+                    break;
+                }
+            }
+            if (headerIdx === -1) return;
+
+            const headers = matrix[headerIdx];
+            const colMap = { dias: {} };
+
+            headers.forEach((h, idx) => {
+                const key = String(h || '').toLowerCase().trim()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+                if (key.includes('colaborador')) colMap.nome = idx;
+                else if (key.includes('funcao')) colMap.funcao = idx;
+                else if (key.includes('setor')) colMap.setor = idx;
+                else if (key.includes('turno')) colMap.turno = idx;
+                else if (key.includes('entrada')) colMap.entrada = idx;
+                else if (key.includes('saida')) colMap.saida = idx;
+                else if (key === 'ferias' || key.includes('ferias')) colMap.ferias = idx;
+                else {
+                    const dayNum = parseInt(key, 10);
+                    if (!isNaN(dayNum) && dayNum >= 1 && dayNum <= 31 && String(dayNum) === key) {
+                        colMap.dias[dayNum] = idx;
+                    }
+                }
+            });
+
+            const list = [];
+            for (let i = headerIdx + 1; i < matrix.length; i++) {
+                const row = matrix[i];
+                const nome = colMap.nome !== undefined ? String(row[colMap.nome] || '').trim() : '';
+                if (!nome) continue;
+
+                const diasObj = {};
+                for (let d = 1; d <= 31; d++) {
+                    if (colMap.dias[d] !== undefined) {
+                        const rawVal = row[colMap.dias[d]];
+                        const strVal = String(rawVal).toUpperCase().trim();
+                        // FALSE = Trabalhando, TRUE = Folgando
+                        diasObj[d] = (rawVal === true || strVal === 'TRUE' || strVal === 'VERDADEIRO');
+                    }
+                }
+
+                const feriasVal = colMap.ferias !== undefined ? String(row[colMap.ferias] || '').trim() : '';
+
+                list.push(normalizeRecord({
+                    colaborador: nome,
+                    funcao: colMap.funcao !== undefined ? String(row[colMap.funcao] || '').trim() : '',
+                    setor: colMap.setor !== undefined ? String(row[colMap.setor] || '').trim() : 'Triagem',
+                    turno: colMap.turno !== undefined ? String(row[colMap.turno] || '').trim() : '',
+                    entrada: colMap.entrada !== undefined ? normalizeTimeValue(row[colMap.entrada]) : '',
+                    saida: colMap.saida !== undefined ? normalizeTimeValue(row[colMap.saida]) : '',
+                    ferias: feriasVal,
+                    dias: diasObj
+                }));
+            }
+
+            state.records = list;
+        }
+
+        function normalizeTimeValue(val) {
+            if (val === null || val === undefined || val === '') return '';
+            if (typeof val === 'number' && val > 0 && val < 1) {
+                const mins = Math.round(val * 24 * 60);
+                const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+                const mm = String(mins % 60).padStart(2, '0');
+                return `${hh}:${mm}`;
+            }
+            const str = String(val).trim();
+            if (/^\d{1,2}:\d{2}:\d{2}$/.test(str)) {
+                return str.slice(0, 5);
+            }
+            return str;
+        }
+
+        function normalizeRecord(raw) {
+            const feriasText = String(raw.ferias || '').trim();
+            return {
+                colaborador: String(raw.colaborador || '').trim(),
+                funcao: String(raw.funcao || '').trim() || 'Colaborador',
+                setor: normalizeSectorLabel(raw.setor || 'Triagem'),
+                setorKey: normalizeSectorKey(raw.setor || 'Triagem'),
+                turno: String(raw.turno || '').trim(),
+                turnoKey: normalizeShiftKey(raw.turno || ''),
+                entrada: String(raw.entrada || '').trim(),
+                saida: String(raw.saida || '').trim(),
+                ferias: feriasText,
+                isFeriasDezembro: isActiveDecemberVacation(feriasText),
+                dias: raw.dias || {}
+            };
+        }
+
+        function normalizeShiftKey(turnoStr) {
+            const t = String(turnoStr).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            if (t.includes('manha') || t.startsWith('1')) return 'manha';
+            if (t.includes('tarde') || t.startsWith('2')) return 'tarde';
+            if (t.includes('noite') || t.startsWith('3')) return 'noite';
+            return 'outro';
+        }
+
+        function normalizeSectorKey(setorStr) {
+            const s = String(setorStr).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            if (s.includes('conexao')) return 'ponto de conexao';
+            if (s.includes('desembarque')) return 'desembarque';
+            if (s.includes('triagem')) return 'triagem';
+            return s || 'triagem';
+        }
+
+        function normalizeSectorLabel(setorStr) {
+            const key = normalizeSectorKey(setorStr);
+            if (key === 'ponto de conexao') return 'Ponto de Conexão';
+            if (key === 'desembarque') return 'Desembarque';
+            if (key === 'triagem') return 'Triagem';
+            return String(setorStr || 'Triagem').trim();
+        }
+
+        /**
+         * Avalia EXCLUSIVAMENTE a coluna FERIAS/FÉRIAS da aba 'dezembro' para
+         * férias ativas em dezembro de 2026, evitando falsos positivos em
+         * observações, outros meses ou anos futuros.
+         */
+        function isActiveDecemberVacation(feriasStr) {
+            if (!feriasStr) return false;
+            const norm = feriasStr
+                .toLowerCase()
+                .trim()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+
+            if (
+                !norm ||
+                norm === 'false' ||
+                norm === 'nao' ||
+                norm === 'sem ferias' ||
+                norm === 'nenhuma' ||
+                norm === '-' ||
+                norm === '0'
+            ) {
+                return false;
+            }
+
+            // Ignora explicitamente menções a outro ano ou observações negativas/passadas
+            if (
+                norm.includes('2025') ||
+                norm.includes('2027') ||
+                norm.includes('2028') ||
+                norm.includes('nao esta') ||
+                norm.includes('nao tirou') ||
+                norm.includes('ja tirou') ||
+                norm.includes('passou')
+            ) {
+                return false;
+            }
+
+            // Marca booleana direta ou "em ferias" / "ferias" simples na coluna FERIAS da aba dezembro
+            if (
+                norm === 'true' ||
+                norm === 'sim' ||
+                norm === 'ferias' ||
+                norm === 'em ferias' ||
+                norm === 'ferias dezembro' ||
+                norm === 'em ferias em dezembro'
+            ) {
+                return true;
+            }
+
+            // Verifica menção explícita a dezembro sem citar outro mês diferente
+            const otherMonths = [
+                'janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho',
+                'julho', 'agosto', 'setembro', 'outubro', 'novembro'
+            ];
+            const mentionsOtherMonth = otherMonths.some(m => norm.includes(m));
+            const mentionsDecember = norm.includes('dezembro') || /\bdez\b/.test(norm);
+
+            if (mentionsDecember && !mentionsOtherMonth) {
+                return true;
+            }
+
+            return false;
+        }
+
+        // =====================================================================
+        // RENDERIZAÇÃO
+        // =====================================================================
+        function renderDashboard() {
+            const selectedDay = parseInt(document.getElementById('select-day').value, 10);
+            const selectedSector = document.getElementById('select-sector').value;
+            const searchRaw = document.getElementById('search-input').value;
+            const searchNorm = searchRaw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+            document.getElementById('btn-clear-search').classList.toggle('hidden', searchRaw === '');
+
+            const filtered = state.records.filter(m => {
+                const matchShift = state.selectedShift === 'todos' || m.turnoKey === state.selectedShift;
+                const matchSector = selectedSector === 'todos' || m.setorKey === selectedSector;
+                if (!matchShift || !matchSector) return false;
+
+                if (searchNorm !== '') {
+                    const nomeNorm = m.colaborador.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    const funcNorm = m.funcao.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    return nomeNorm.includes(searchNorm) || funcNorm.includes(searchNorm);
+                }
+                return true;
+            });
+
+            const workingList = [];
+            const offList = [];
+            const vacationList = [];
+
+            filtered.forEach(m => {
+                if (m.isFeriasDezembro) {
+                    vacationList.push(m);
+                } else if (m.dias[selectedDay] === true) {
+                    // TRUE = Folgando
+                    offList.push(m);
+                } else {
+                    // FALSE = Trabalhando
+                    workingList.push(m);
+                }
+            });
+
+            document.getElementById('kpi-working').textContent = workingList.length;
+            document.getElementById('kpi-off').textContent = offList.length;
+            document.getElementById('kpi-vacation').textContent = vacationList.length;
+            document.getElementById('kpi-total').textContent = filtered.length;
+
+            document.getElementById('badge-working').textContent = `${workingList.length} escalados`;
+            document.getElementById('badge-off').textContent = `${offList.length} de folga`;
+            document.getElementById('mob-count-working').textContent = workingList.length;
+            document.getElementById('mob-count-off').textContent = offList.length + vacationList.length;
+
+            renderWorkingColumn(workingList);
+            renderOffColumn(offList);
+            renderVacationColumn(vacationList);
+        }
+
+        function renderWorkingColumn(list) {
+            const container = document.getElementById('container-working');
+            container.innerHTML = '';
+
+            if (state.records.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 bg-slate-950/50 rounded-xl border border-dashed border-slate-800 px-4">
+                        <i class="fa-solid fa-database text-slate-600 text-2xl mb-2"></i>
+                        <p class="text-xs text-slate-400">Aguardando dados reais da aba <strong>dezembro</strong>.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 bg-slate-950/50 rounded-xl border border-dashed border-slate-800 px-4">
+                        <i class="fa-solid fa-user-slash text-slate-600 text-2xl mb-2"></i>
+                        <p class="text-xs text-slate-400">Nenhum colaborador trabalhando neste filtro.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const order = ['Triagem', 'Desembarque', 'Ponto de Conexão'];
+            const grouped = {};
+            list.forEach(m => {
+                if (!grouped[m.setor]) grouped[m.setor] = [];
+                grouped[m.setor].push(m);
+            });
+
+            const sortedSectors = Object.keys(grouped).sort((a, b) => {
+                const ia = order.indexOf(a);
+                const ib = order.indexOf(b);
+                if (ia !== -1 && ib !== -1) return ia - ib;
+                if (ia !== -1) return -1;
+                if (ib !== -1) return 1;
+                return a.localeCompare(b);
+            });
+
+            sortedSectors.forEach(sectorName => {
+                const members = grouped[sectorName];
+                let icon = 'fa-boxes-packing';
+                if (sectorName === 'Ponto de Conexão') icon = 'fa-network-wired';
+                if (sectorName === 'Desembarque') icon = 'fa-plane-arrival';
+
+                const box = document.createElement('div');
+                box.className = 'bg-slate-950/75 border border-slate-800 rounded-xl p-3.5 space-y-2.5';
+                box.innerHTML = `
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-800/90">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid ${icon} text-indigo-400 text-xs"></i>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">${sectorName}</h3>
+                        </div>
+                        <span class="text-[11px] font-bold bg-slate-900 text-slate-300 px-2.5 py-0.5 rounded-md border border-slate-800">
+                            ${members.length}
+                        </span>
+                    </div>
+                    <div class="space-y-2 list-wrap"></div>
+                `;
+
+                const wrap = box.querySelector('.list-wrap');
+                members.forEach(m => {
+                    const horario = (m.entrada && m.saida) ? `${m.entrada} - ${m.saida}` : (m.entrada || 'Sem horário');
+                    const isLider = m.funcao.toLowerCase().includes('líder') || m.funcao.toLowerCase().includes('lider');
+                    const isAprendiz = m.funcao.toLowerCase().includes('aprendiz');
+
+                    let badgeCls = 'bg-slate-800 text-slate-300 border-slate-700';
+                    if (isLider) badgeCls = 'bg-violet-500/15 text-violet-300 border-violet-500/30';
+                    if (isAprendiz) badgeCls = 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+
+                    const initials = m.colaborador.split(' ').filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+
+                    const item = document.createElement('div');
+                    item.className = 'bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3 transition-all';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-xs font-bold text-emerald-300 shrink-0">
+                                ${initials}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-semibold text-white truncate">${m.colaborador}</p>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                    <span class="text-[10px] font-medium px-2 py-0.5 rounded-md border ${badgeCls}">${m.funcao}</span>
+                                    ${state.selectedShift === 'todos' && m.turno ? `<span class="text-[10px] text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">${m.turno}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
+                                <i class="fa-regular fa-clock text-[11px]"></i> ${horario}
+                            </span>
+                        </div>
+                    `;
+                    wrap.appendChild(item);
+                });
+
+                container.appendChild(box);
+            });
+        }
+
+        function renderOffColumn(list) {
+            const container = document.getElementById('container-off');
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 bg-slate-950/50 rounded-xl border border-dashed border-slate-800 px-4">
+                        <i class="fa-solid fa-check-circle text-emerald-500/50 text-xl mb-1.5"></i>
+                        <p class="text-xs text-slate-400">Nenhum colaborador de folga neste filtro.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.forEach(m => {
+                const initials = m.colaborador.split(' ').filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+                const row = document.createElement('div');
+                row.className = 'bg-slate-950/75 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3';
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-xs font-bold text-amber-300 shrink-0">
+                            ${initials}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs sm:text-sm font-semibold text-slate-100 truncate">${m.colaborador}</p>
+                            <p class="text-[11px] text-slate-400 truncate">
+                                ${m.funcao} • <span class="text-indigo-400">${m.setor}</span>${m.turno ? ` • ${m.turno}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
+                        Folga
+                    </span>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function renderVacationColumn(list) {
+            const card = document.getElementById('card-vacation');
+            const container = document.getElementById('container-vacation');
+
+            if (list.length === 0) {
+                card.classList.add('hidden');
+                return;
+            }
+
+            card.classList.remove('hidden');
+            document.getElementById('badge-vacation').textContent = `${list.length} em férias`;
+            container.innerHTML = '';
+
+            list.forEach(m => {
+                const initials = m.colaborador.split(' ').filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+                const row = document.createElement('div');
+                row.className = 'bg-slate-950/75 border border-sky-500/25 rounded-xl p-3 flex items-center justify-between gap-3';
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-xs font-bold text-sky-300 shrink-0">
+                            ${initials}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs sm:text-sm font-semibold text-slate-100 truncate">${m.colaborador}</p>
+                            <p class="text-[11px] text-slate-400 truncate">
+                                ${m.funcao} • <span class="text-indigo-400">${m.setor}</span>${m.turno ? ` • ${m.turno}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
+                        <i class="fa-solid fa-umbrella-beach mr-1"></i>Férias Dezembro
+                    </span>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // =====================================================================
+        // GERADOR DE LINK E WHATSAPP
+        // =====================================================================
+        function openShareLinkModal() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('dia', document.getElementById('select-day').value);
+
+            if (state.selectedShift !== 'todos') {
+                url.searchParams.set('turno', state.selectedShift);
+            } else {
+                url.searchParams.delete('turno');
+            }
+
+            const setor = document.getElementById('select-sector').value;
+            if (setor !== 'todos') {
+                url.searchParams.set('setor', setor);
+            } else {
+                url.searchParams.delete('setor');
+            }
+
+            if (state.appsScriptUrl) {
+                url.searchParams.set('url', state.appsScriptUrl);
+            } else {
+                url.searchParams.delete('url');
+            }
+
+            document.getElementById('share-link-input').value = url.toString();
+            document.getElementById('share-modal').classList.remove('hidden');
+        }
+
+        function closeShareLinkModal() {
+            document.getElementById('share-modal').classList.add('hidden');
+        }
+
+        function copyGeneratedShareLink() {
+            const val = document.getElementById('share-link-input').value;
+            copyToClipboard(val, 'Link com os filtros atuais copiado!');
+        }
+
+        function copyWhatsAppScale() {
+            if (state.records.length === 0) {
+                showToast('Sem dados', 'Carregue os dados da aba "dezembro" antes de copiar.', 'error');
+                return;
+            }
+
+            const day = parseInt(document.getElementById('select-day').value, 10);
+            const sectorFilter = document.getElementById('select-sector').value;
+            const dd = day < 10 ? '0' + day : String(day);
+
+            const shiftLabels = {
+                'todos': 'TODOS OS TURNOS',
+                'manha': '1-MANHÃ',
+                'tarde': '2-TARDE',
+                'noite': '3-NOITE'
+            };
+
+            const matchBase = (m) => {
+                const okShift = state.selectedShift === 'todos' || m.turnoKey === state.selectedShift;
+                const okSector = sectorFilter === 'todos' || m.setorKey === sectorFilter;
+                return okShift && okSector;
+            };
+
+            const working = state.records.filter(m => matchBase(m) && !m.isFeriasDezembro && m.dias[day] !== true);
+            const off = state.records.filter(m => matchBase(m) && !m.isFeriasDezembro && m.dias[day] === true);
+            const vacation = state.records.filter(m => matchBase(m) && m.isFeriasDezembro);
+
+            let msg = `📋 *ESCALA OPERACIONAL — ${shiftLabels[state.selectedShift]} (${dd}/12/2026)*\n\n`;
+
+            const order = ['Triagem', 'Desembarque', 'Ponto de Conexão'];
+            const grouped = {};
+            working.forEach(m => {
+                if (!grouped[m.setor]) grouped[m.setor] = [];
+                grouped[m.setor].push(m);
+            });
+
+            const sortedSectors = Object.keys(grouped).sort((a, b) => {
+                const ia = order.indexOf(a);
+                const ib = order.indexOf(b);
+                if (ia !== -1 && ib !== -1) return ia - ib;
+                if (ia !== -1) return -1;
+                if (ib !== -1) return 1;
+                return a.localeCompare(b);
+            });
+
+            sortedSectors.forEach(sec => {
+                const members = grouped[sec];
+                if (members.length > 0) {
+                    msg += `🔹 *${sec.toUpperCase()}*\n`;
+                    members.forEach(m => {
+                        const horario = (m.entrada && m.saida) ? `${m.entrada} às ${m.saida}` : (m.entrada || 'Sem horário');
+                        msg += `• ${m.colaborador} (${m.funcao}) — ${horario}\n`;
+                    });
+                    msg += `\n`;
+                }
+            });
+
+            msg += `✅ *Trabalhando:* ${working.length}\n`;
+            msg += `🏖️ *Folgando:* ${off.length}`;
+            if (vacation.length > 0) {
+                msg += `\n🌴 *Férias Dezembro:* ${vacation.map(v => v.colaborador).join(', ')}`;
+            }
+
+            copyToClipboard(msg, 'Escala copiada para colar no WhatsApp!');
+        }
+
+        function copyAppsScriptSnippet() {
+            const code = document.getElementById('apps-script-code').innerText;
+            copyToClipboard(code, 'Código do Google Apps Script copiado!');
+        }
+
+        function copyToClipboard(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Copiado!', successMsg, 'success');
+            } catch (e) {
+                showToast('Erro', 'Não foi possível copiar para a área de transferência.', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        // =====================================================================
+        // MODAIS, STATUS E TOAST
+        // =====================================================================
+        function openConfigModal(tab = 'connect') {
+            document.getElementById('config-modal').classList.remove('hidden');
+            switchModalTab(tab);
+        }
+
+        function closeConfigModal() {
+            document.getElementById('config-modal').classList.add('hidden');
+        }
+
+        function switchModalTab(tab) {
+            const isConnect = tab === 'connect';
+            document.getElementById('modal-body-connect').classList.toggle('hidden', !isConnect);
+            document.getElementById('modal-body-script').classList.toggle('hidden', isConnect);
+
+            document.getElementById('modal-tab-connect').className = isConnect
+                ? 'px-4 py-2.5 text-xs font-bold rounded-t-xl border-t border-x border-slate-700 bg-slate-900 text-indigo-400 cursor-pointer'
+                : 'px-4 py-2.5 text-xs font-bold rounded-t-xl border-t border-x border-transparent text-slate-400 hover:text-white cursor-pointer';
+
+            document.getElementById('modal-tab-script').className = !isConnect
+                ? 'px-4 py-2.5 text-xs font-bold rounded-t-xl border-t border-x border-slate-700 bg-slate-900 text-indigo-400 cursor-pointer'
+                : 'px-4 py-2.5 text-xs font-bold rounded-t-xl border-t border-x border-transparent text-slate-400 hover:text-white cursor-pointer';
+        }
+
+        function setStatus(type, text) {
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-label');
+            label.textContent = text;
+
+            if (type === 'connected') dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
+            else if (type === 'syncing') dot.className = 'w-2 h-2 rounded-full bg-indigo-400 animate-ping shrink-0';
+            else if (type === 'error') dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+            else if (type === 'cached') dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+            else dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        }
+
+        function setSpinning(spinning) {
+            const icon = document.getElementById('refresh-icon');
+            if (icon) icon.classList.toggle('fa-spin', spinning);
+        }
+
+        let toastTimer = null;
+        function showToast(title, msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const box = document.getElementById('toast-box');
+            const icon = document.getElementById('toast-icon');
+
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-msg').textContent = msg;
+
+            if (type === 'error') {
+                box.className = 'bg-rose-600 text-white px-4 py-3 rounded-xl shadow-2xl border border-rose-500 flex items-center gap-3';
+                icon.className = 'fa-solid fa-triangle-exclamation text-lg';
+            } else if (type === 'info') {
+                box.className = 'bg-indigo-600 text-white px-4 py-3 rounded-xl shadow-2xl border border-indigo-500 flex items-center gap-3';
+                icon.className = 'fa-solid fa-circle-info text-lg';
+            } else {
+                box.className = 'bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl border border-emerald-500 flex items-center gap-3';
+                icon.className = 'fa-solid fa-circle-check text-lg';
+            }
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3600);
+        }
+    </script>
+</body>
+</html>
